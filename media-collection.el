@@ -83,6 +83,14 @@ example \"firefox:/home/me/.librewolf/abc.default\")."
   "EXWM window classes (lowercased) treated as browsers for URL grabbing."
   :type '(repeat string))
 
+(defcustom media-collection-profile-directories
+  '("~/.librewolf"
+    "~/.config/librewolf/librewolf"     ;XDG-patched builds (e.g. Guix)
+    "~/.mozilla/firefox"
+    "~/.config/mozilla/firefox")
+  "Directories searched (in order) for a browser profiles.ini."
+  :type '(repeat directory))
+
 (defcustom media-collection-output-template
   "%(extractor_key)s/%(title).100B [%(id)s].%(ext)s"
   "yt-dlp -o template, relative to `media-collection-directory'."
@@ -91,7 +99,7 @@ example \"firefox:/home/me/.librewolf/abc.default\")."
 (defun media-collection--find-browser-profile ()
   "Return the default LibreWolf/Firefox profile directory, or nil."
   (catch 'found
-    (dolist (base '("~/.librewolf" "~/.mozilla/firefox"))
+    (dolist (base media-collection-profile-directories)
       (let* ((dir (expand-file-name base))
              (ini (expand-file-name "profiles.ini" dir)))
         (when (file-readable-p ini)

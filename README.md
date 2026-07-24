@@ -17,6 +17,11 @@ Login-gated sites (Instagram especially) need browser cookies:
 `media-collection-cookie-spec` auto-detects the default LibreWolf/Firefox
 profile and passes `--cookies-from-browser`.
 
+Some sites are *worse* with cookies — a logged-in YouTube account's cookies
+trip bot detection and force a thumbnails-only degraded client. Hosts listed
+in `media-collection-no-cookie-hosts` (YouTube by default) are always fetched
+without cookies.
+
 ## Setup
 
 Requires the `yt-dlp` executable (`media-collection-program`).

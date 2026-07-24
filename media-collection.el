@@ -54,6 +54,7 @@
 ;;; Code:
 
 (require 'subr-x)
+(require 'url-parse)
 
 
 (defgroup media-collection nil
@@ -77,6 +78,16 @@ example \"firefox:/home/me/.librewolf/abc.default\")."
   :type '(choice (const :tag "Auto-detect LibreWolf/Firefox" auto)
                  (const :tag "No cookies" nil)
                  (string :tag "Explicit --cookies-from-browser value")))
+
+(defcustom media-collection-no-cookie-hosts
+  '("youtube.com" "youtu.be" "youtube-nocookie.com")
+  "Host suffixes that must NEVER receive browser cookies.
+Cookies are required for login-gated sites (Instagram), but on YouTube a
+logged-in account's cookies trip bot detection and force a degraded player
+client that only serves thumbnails.  A URL whose host matches (as a suffix)
+any entry here is downloaded without --cookies-from-browser, regardless of
+`media-collection-cookie-spec'."
+  :type '(repeat string))
 
 (defcustom media-collection-extra-args
   '("--no-playlist" "--embed-metadata")
@@ -123,13 +134,24 @@ example \"firefox:/home/me/.librewolf/abc.default\")."
                 (throw 'found (expand-file-name path dir))))))))
     nil))
 
-(defun media-collection--cookie-args ()
-  "Compute --cookies-from-browser arguments per `media-collection-cookie-spec'."
-  (pcase media-collection-cookie-spec
-    ('nil nil)
-    ((and (pred stringp) spec) (list "--cookies-from-browser" spec))
-    ('auto (when-let ((profile (media-collection--find-browser-profile)))
-             (list "--cookies-from-browser" (concat "firefox:" profile))))))
+(defun media-collection--host-no-cookies-p (url)
+  "Non-nil if URL's host matches `media-collection-no-cookie-hosts'."
+  (when-let* ((host (url-host (url-generic-parse-url url))))
+    (seq-some (lambda (bad)
+                (or (string= host bad)
+                    (string-suffix-p (concat "." bad) host)))
+              media-collection-no-cookie-hosts)))
+
+(defun media-collection--cookie-args (url)
+  "Compute --cookies-from-browser arguments for URL.
+Honors `media-collection-cookie-spec', but returns nil for URLs whose host
+matches `media-collection-no-cookie-hosts'."
+  (unless (media-collection--host-no-cookies-p url)
+    (pcase media-collection-cookie-spec
+      ('nil nil)
+      ((and (pred stringp) spec) (list "--cookies-from-browser" spec))
+      ('auto (when-let ((profile (media-collection--find-browser-profile)))
+               (list "--cookies-from-browser" (concat "firefox:" profile)))))))
 
 (defun media-collection--url-at-clipboard ()
   "Return a URL from the clipboard/kill-ring, or nil."
@@ -151,9 +173,10 @@ Return the yt-dlp process."
   (let* ((dir (expand-file-name media-collection-directory))
          (buf (generate-new-buffer
                (format " *yt-dlp %s*" (truncate-string-to-width url 60))))
+         (cookie-args (media-collection--cookie-args url))
          (args `(,media-collection-program
                  "-o" ,(concat dir "/" media-collection-output-template)
-                 ,@(media-collection--cookie-args)
+                 ,@cookie-args
                  ,@media-collection-extra-args
                  "--" ,url)))
     (make-directory dir t)
@@ -169,8 +192,8 @@ Return the yt-dlp process."
            (message "yt-dlp FAILED (%d) for %s — see buffer %s%s"
                     (process-exit-status proc) url
                     (buffer-name (process-buffer proc))
-                    (if (media-collection--cookie-args) ""
-                      " (no browser cookies found; log in and set \
+                    (if cookie-args ""
+                      " (no browser cookies used; log in and set \
 `media-collection-cookie-spec' for gated sites)"))))))))
 
 (defun media-collection--exwm-browser-p ()

@@ -53,6 +53,8 @@
 (require 'subr-x)
 
 (declare-function dired-get-marked-files "dired")
+(declare-function dired-get-file-for-visit "dired")
+(declare-function dired-find-file "dired")
 
 (defgroup media-collection nil
   "Save media to a collection with yt-dlp."
@@ -100,6 +102,11 @@ example \"firefox:/home/me/.librewolf/abc.default\")."
 (defcustom media-collection-player-args '("--keep-open=yes")
   "Extra arguments passed to the player."
   :type '(repeat string))
+
+(defcustom media-collection-media-file-regexp
+  "\\.\\(mp4\\|webm\\|mkv\\|mov\\|avi\\|m4v\\|flv\\|gif\\|mp3\\|m4a\\|opus\\|flac\\|ogg\\|wav\\)\\'"
+  "Files matching this regexp are played by `media-collection-dired-find-file'."
+  :type 'regexp)
 
 (defcustom media-collection-output-template
   "%(extractor_key)s/%(title).100B [%(id)s].%(ext)s"
@@ -226,6 +233,17 @@ prompt for a file under `media-collection-directory'."
               ,@media-collection-player-args "--" ,@(mapcar #'expand-file-name
                                                             files)))
   (message "Playing %s" (mapconcat #'file-name-nondirectory files ", ")))
+
+;;;###autoload
+(defun media-collection-dired-find-file ()
+  "Visit the dired file at point, but play media files with the player.
+Bind this to RET in `dired-mode-map' to make media \"just open\"."
+  (interactive)
+  (let ((file (dired-get-file-for-visit)))
+    (if (and (file-regular-p file)
+             (string-match-p media-collection-media-file-regexp file))
+        (media-collection-play (list file))
+      (dired-find-file))))
 
 ;;;###autoload
 (defun media-collection-dired ()

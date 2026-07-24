@@ -36,6 +36,9 @@
 ;;   `media-collection-download'      -- prompt/queue a specific URL.
 ;;   `media-collection-dired'         -- open the collection in dired.
 ;;
+;; Playback is deliberately out of scope: point your usual opener (e.g.
+;; openwith) at the collection.
+;;
 ;; Downloads run asynchronously (several at once is fine); each logs to
 ;; its own buffer and reports in the echo area.  Files are organized per
 ;; site by yt-dlp's extractor key (Instagram/, Youtube/, ...).
@@ -52,7 +55,6 @@
 
 (require 'subr-x)
 
-(declare-function dired-get-marked-files "dired")
 
 (defgroup media-collection nil
   "Save media to a collection with yt-dlp."
@@ -92,14 +94,6 @@ example \"firefox:/home/me/.librewolf/abc.default\")."
     "~/.config/mozilla/firefox")
   "Directories searched (in order) for a browser profiles.ini."
   :type '(repeat directory))
-
-(defcustom media-collection-player-program "mpv"
-  "Media player executable used by `media-collection-play'."
-  :type 'string)
-
-(defcustom media-collection-player-args '("--keep-open=yes")
-  "Extra arguments passed to the player."
-  :type '(repeat string))
 
 (defcustom media-collection-output-template
   "%(extractor_key)s/%(title).100B [%(id)s].%(ext)s"
@@ -206,26 +200,6 @@ otherwise prompt, defaulting to a URL on the clipboard."
                            (call-interactively
                             #'media-collection-download))))))
     (call-interactively #'media-collection-download)))
-
-;;;###autoload
-(defun media-collection-play (files)
-  "Play FILES (a list) with `media-collection-player-program', detached.
-Interactively: in dired, the marked files or the file at point; elsewhere,
-prompt for a file under `media-collection-directory'."
-  (interactive
-   (list (if (derived-mode-p 'dired-mode)
-             (dired-get-marked-files nil nil #'file-regular-p)
-           (list (read-file-name
-                  "Play: " (file-name-as-directory
-                            (expand-file-name media-collection-directory))
-                  nil t)))))
-  (unless files (user-error "Nothing to play"))
-  (make-process
-   :name "media-collection-player" :buffer nil :noquery t
-   :command `(,media-collection-player-program
-              ,@media-collection-player-args "--" ,@(mapcar #'expand-file-name
-                                                            files)))
-  (message "Playing %s" (mapconcat #'file-name-nondirectory files ", ")))
 
 ;;;###autoload
 (defun media-collection-dired ()
